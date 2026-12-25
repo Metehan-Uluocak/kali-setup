@@ -21,6 +21,8 @@ INSTALL_RECON="${INSTALL_RECON:-true}"       # web & recon tools
 INSTALL_TMUX="${INSTALL_TMUX:-true}"         # tmux + config
 INSTALL_OMP="${INSTALL_OMP:-true}"           # omp (oh-my-pi) AI coding agent
 SET_TR_KEYBOARD="${SET_TR_KEYBOARD:-true}"   # Turkish keyboard layout
+INSTALL_CHROME="${INSTALL_CHROME:-true}"     # Google Chrome
+VBOX_GUEST_ADDITIONS="${VBOX_GUEST_ADDITIONS:-true}"  # VirtualBox guest additions (host<->VM clipboard) if in a VBox VM
 
 # ------------------------------------------------------------------
 # Logging helpers
@@ -245,6 +247,51 @@ if [ "$INSTALL_OMP" = true ]; then
 fi
 
 # ------------------------------------------------------------------
+# 6) Google Chrome
+# ------------------------------------------------------------------
+if [ "$INSTALL_CHROME" = true ]; then
+  if have google-chrome || have google-chrome-stable; then
+    ok "Google Chrome already installed."
+  elif [ "$(dpkg --print-architecture 2>/dev/null)" != "amd64" ]; then
+    warn "Google Chrome for Linux ships amd64 only; this system is not amd64 — skipping."
+    warn "On ARM, use Chromium instead:  sudo apt-get install -y chromium"
+  else
+    log "Installing Google Chrome..."
+    chrome_tmp="$(mktemp -d)"
+    chrome_deb="$chrome_tmp/google-chrome-stable_amd64.deb"
+    if curl -fsSL -o "$chrome_deb" \
+         "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"; then
+      apt_update
+      sudo apt-get install -y "$chrome_deb" || warn "Chrome install failed (dependency issue?)."
+    else
+      warn "Could not download the Chrome package (network?)."
+    fi
+    rm -rf "$chrome_tmp"
+  fi
+fi
+
+# ------------------------------------------------------------------
+# 7) VirtualBox guest additions (host <-> VM clipboard / copy-paste)
+# ------------------------------------------------------------------
+if [ "$VBOX_GUEST_ADDITIONS" = true ]; then
+  virt="$(systemd-detect-virt 2>/dev/null || true)"
+  if { [ -z "$virt" ] || [ "$virt" = "none" ]; } \
+     && grep -qi virtualbox /sys/class/dmi/id/product_name 2>/dev/null; then
+    virt="oracle"
+  fi
+  if [ "$virt" = "oracle" ]; then
+    log "VirtualBox detected — installing guest additions (clipboard sharing)..."
+    apt_install virtualbox-guest-x11 virtualbox-guest-utils
+    sudo usermod -aG vboxsf "$(id -un)" 2>/dev/null || true   # shared-folders access (bonus)
+    warn "Guest side done. Now on the HOST side:"
+    warn "  VM > Settings > General > Advanced > Shared Clipboard: Bidirectional"
+    warn "  (and Drag'n'Drop if you want it), then REBOOT the VM."
+  else
+    log "Not a VirtualBox VM (detected: ${virt:-none}) — skipping guest additions."
+  fi
+fi
+
+# ------------------------------------------------------------------
 # Summary
 # ------------------------------------------------------------------
 echo
@@ -256,6 +303,9 @@ Next steps:
   • Start tmux:        tmux
   • Try recon:         nuclei -version ; httpx -version ; subfinder -version
   • Start omp:         omp
+  • Launch Chrome:     google-chrome
+  • VirtualBox: if guest additions were installed, set Shared Clipboard to
+    Bidirectional on the host, then REBOOT the VM for copy-paste to work.
 
 Skip a section, e.g.:  INSTALL_RECON=false ./setup.sh
 EOF
