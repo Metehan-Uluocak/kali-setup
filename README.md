@@ -8,7 +8,7 @@ Instead of installing tools one by one every time, just run `setup.sh` and let i
 ## Install
 
 ```sh
-git clone https://github.com/Metehan-Uluocak/kali-setup.git
+git clone https://github.com/<username>/kali-setup.git
 cd kali-setup
 chmod +x setup.sh
 ./setup.sh
@@ -25,6 +25,8 @@ When it finishes, re-login (or run `source ~/.zshrc`) so PATH and keyboard chang
 | **Web & recon** | apt: nmap, masscan, ffuf, feroxbuster, gobuster, sqlmap, nikto, whatweb, wfuzz, amass, dnsrecon, dnsenum, SecLists · go: nuclei, httpx, subfinder, dnsx, naabu, katana, gau, waybackurls |
 | **TR keyboard** | `setxkbmap tr` + persistent X11/console config + XFCE autostart |
 | **omp** | [oh-my-pi (omp)](https://omp.sh) — a terminal AI coding agent with the IDE wired in (official installer) |
+| **Chrome** | Google Chrome stable (official `.deb`, amd64 only) |
+| **VirtualBox** | If run inside a VirtualBox VM: guest additions for host↔VM clipboard (copy-paste) |
 
 ## Toggle sections on/off
 
@@ -35,7 +37,7 @@ INSTALL_RECON=false ./setup.sh      # skip recon tools
 INSTALL_OMP=false ./setup.sh        # skip omp
 ```
 
-Available toggles: `INSTALL_DEV`, `INSTALL_RECON`, `INSTALL_TMUX`, `INSTALL_OMP`, `SET_TR_KEYBOARD` (all default to `true`).
+Available toggles: `INSTALL_DEV`, `INSTALL_RECON`, `INSTALL_TMUX`, `INSTALL_OMP`, `SET_TR_KEYBOARD`, `INSTALL_CHROME`, `VBOX_GUEST_ADDITIONS` (all default to `true`).
 
 ## tmux quick reference
 
@@ -54,6 +56,8 @@ Available toggles: `INSTALL_DEV`, `INSTALL_RECON`, `INSTALL_TMUX`, `INSTALL_OMP`
 - `go install` tools land in `~/go/bin`; the script adds this to PATH in `~/.zshrc`.
 - `omp` is installed via its official `curl … | sh` installer. If you prefer, review the install script first: <https://omp.sh/install>.
 - For Kali/Debian compatibility, packages missing from the repo are skipped rather than erroring out.
+- **Google Chrome** won't run as the `root` user (by design); run it as the normal `kali` user. Only the amd64 Linux build exists — on ARM the script falls back to suggesting Chromium.
+- **VirtualBox clipboard:** the script handles the *guest* side only. You must also set **Shared Clipboard → Bidirectional** on the *host* (VM → Settings → General → Advanced) and **reboot the VM** before copy-paste works. Guest additions are only installed when the script detects it's running inside a VirtualBox VM.
 
 ## License
 
