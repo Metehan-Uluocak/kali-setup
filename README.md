@@ -8,7 +8,7 @@ Instead of installing tools one by one every time, just run `setup.sh` and let i
 ## Install
 
 ```sh
-git clone https://github.com/<username>/kali-setup.git
+git clone https://github.com/Metehan-Uluocak/kali-setup.git
 cd kali-setup
 chmod +x setup.sh
 ./setup.sh
