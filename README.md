@@ -8,7 +8,7 @@ Instead of installing tools one by one every time, just run `setup.sh` and let i
 ## Install
 
 ```sh
-git clone https://github.com/Metehan-Uluocak/kali-setup.git
+git clone https://github.com/<username>/kali-setup.git
 cd kali-setup
 chmod +x setup.sh
 ./setup.sh
@@ -22,7 +22,7 @@ When it finishes, re-login (or run `source ~/.zshrc`) so PATH and keyboard chang
 |---------|----------|
 | **Base & dev** | git, curl, wget, build-essential, python3 / pip / venv / pipx, golang-go, neovim/vim, jq, ripgrep, fd-find, bat, fzf, network tools (net-tools, dnsutils, traceroute), archive tools, htop, tree, libpcap-dev |
 | **tmux** | tmux + ready-made `~/.tmux.conf` (mouse, 50k history, vi-mode, easy splits) |
-| **Web & recon** | apt: nmap, masscan, ffuf, feroxbuster, gobuster, sqlmap, nikto, whatweb, wfuzz, amass, dnsrecon, dnsenum, SecLists · go: nuclei, httpx, subfinder, dnsx, naabu, katana, gau, waybackurls |
+| **Web & recon** | apt (fast, default): nmap, masscan, ffuf, feroxbuster, gobuster, sqlmap, nikto, whatweb, wfuzz, amass, dnsrecon, dnsenum, nuclei, subfinder, SecLists · `go install` (opt-in, slow): latest nuclei, httpx, subfinder, dnsx, naabu, katana, gau, waybackurls |
 | **TR keyboard** | `setxkbmap tr` + persistent X11/console config + XFCE autostart |
 | **omp** | [oh-my-pi (omp)](https://omp.sh) — a terminal AI coding agent with the IDE wired in (official installer) |
 | **Chrome** | Google Chrome stable (official `.deb`, amd64 only) |
@@ -34,10 +34,13 @@ Skip any section with an env var:
 
 ```sh
 INSTALL_RECON=false ./setup.sh      # skip recon tools
+INSTALL_RECON_GO=true ./setup.sh    # ALSO build the latest recon tools via go (slow)
 INSTALL_OMP=false ./setup.sh        # skip omp
 ```
 
-Available toggles: `INSTALL_DEV`, `INSTALL_RECON`, `INSTALL_TMUX`, `INSTALL_OMP`, `SET_TR_KEYBOARD`, `INSTALL_CHROME`, `VBOX_GUEST_ADDITIONS` (all default to `true`).
+Toggles defaulting to `true`: `INSTALL_DEV`, `INSTALL_RECON`, `INSTALL_TMUX`, `INSTALL_OMP`, `SET_TR_KEYBOARD`, `INSTALL_CHROME`, `VBOX_GUEST_ADDITIONS`.
+
+Defaulting to `false`: `INSTALL_RECON_GO` — the `go install` recon tools compile from source and take a long time, so they're opt-in. The fast apt versions (incl. nuclei & subfinder) are installed either way.
 
 ## tmux quick reference
 
