@@ -1,5 +1,4 @@
 # kali-setup
-# kali-setup
 
 A **one-shot** environment setup for pentest / recon work on Kali Linux.
 Instead of installing tools one by one every time, just run `setup.sh` and let it handle the rest.
