@@ -17,7 +17,8 @@ set -euo pipefail
 # Toggles — set any section to false to skip it
 # ------------------------------------------------------------------
 INSTALL_DEV="${INSTALL_DEV:-true}"           # base & development packages
-INSTALL_RECON="${INSTALL_RECON:-true}"       # web & recon tools
+INSTALL_RECON="${INSTALL_RECON:-true}"       # web & recon tools (apt — fast)
+INSTALL_RECON_GO="${INSTALL_RECON_GO:-false}" # extra recon tools via 'go install' (slow compile; off by default)
 INSTALL_TMUX="${INSTALL_TMUX:-true}"         # tmux + config
 INSTALL_OMP="${INSTALL_OMP:-true}"           # omp (oh-my-pi) AI coding agent
 SET_TR_KEYBOARD="${SET_TR_KEYBOARD:-true}"   # Turkish keyboard layout
@@ -33,6 +34,25 @@ ok()   { printf '%s[+]%s %s\n' "$c_green"  "$c_reset" "$*"; }
 warn() { printf '%s[!]%s %s\n' "$c_yellow" "$c_reset" "$*"; }
 err()  { printf '%s[x]%s %s\n' "$c_red"    "$c_reset" "$*" >&2; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# ------------------------------------------------------------------
+# Progress tracking — count enabled phases, print % at each step
+# ------------------------------------------------------------------
+TOTAL_STEPS=0
+for v in "$INSTALL_DEV" "$INSTALL_TMUX" "$INSTALL_RECON" "$SET_TR_KEYBOARD" \
+         "$INSTALL_OMP" "$INSTALL_CHROME" "$VBOX_GUEST_ADDITIONS"; do
+  if [ "$v" = true ]; then TOTAL_STEPS=$((TOTAL_STEPS + 1)); fi
+done
+[ "$TOTAL_STEPS" -gt 0 ] || TOTAL_STEPS=1
+CUR_STEP=0
+
+# step "Phase label"  -> prints a header like:  ===== [ 42%] Web & recon  (3/7) =====
+step() {
+  CUR_STEP=$((CUR_STEP + 1))
+  local pct=$(( CUR_STEP * 100 / TOTAL_STEPS ))
+  printf '\n%s===== [%3d%%] %s  (%d/%d) =====%s\n' \
+    "$c_blue" "$pct" "$1" "$CUR_STEP" "$TOTAL_STEPS" "$c_reset"
+}
 
 # ------------------------------------------------------------------
 # Pre-flight checks
@@ -97,6 +117,7 @@ ensure_line() {
 # 1) Base & development packages
 # ------------------------------------------------------------------
 if [ "$INSTALL_DEV" = true ]; then
+  step "Base & dev packages"
   log "Installing base & dev packages..."
   apt_install \
     git curl wget ca-certificates gnupg \
@@ -120,6 +141,7 @@ export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"
 # 2) tmux + config
 # ------------------------------------------------------------------
 if [ "$INSTALL_TMUX" = true ]; then
+  step "tmux + config"
   have tmux || apt_install tmux
   tmux_conf="$USER_HOME/.tmux.conf"
   if [ -f "$tmux_conf" ]; then
@@ -165,41 +187,51 @@ fi
 # 3) Web & recon tools
 # ------------------------------------------------------------------
 if [ "$INSTALL_RECON" = true ]; then
+  step "Web & recon tools"
   log "Installing web & recon tools (apt)..."
   apt_install \
     nmap masscan \
     ffuf feroxbuster gobuster \
     sqlmap nikto whatweb wfuzz \
     amass dnsrecon dnsenum \
+    nuclei subfinder \
     seclists wordlists
 
-  if have go; then
-    log "Installing ProjectDiscovery / recon tools (go install) — may take a while..."
-    go_tools=(
-      "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
-      "github.com/projectdiscovery/httpx/cmd/httpx@latest"
-      "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
-      "github.com/projectdiscovery/dnsx/cmd/dnsx@latest"
-      "github.com/projectdiscovery/naabu/v2/cmd/naabu@latest"
-      "github.com/projectdiscovery/katana/cmd/katana@latest"
-      "github.com/lc/gau/v2/cmd/gau@latest"
-      "github.com/tomnomnom/waybackurls@latest"
-    )
-    for t in "${go_tools[@]}"; do
-      name="${t##*/}"; name="${name%@latest}"
-      log "go install: $name"
-      if GOFLAGS="-buildvcs=false" go install "$t" 2>/dev/null; then
-        ok "$name installed"
-      else
-        warn "$name failed (skipped)"
-      fi
-    done
-    if have nuclei; then
-      log "Updating nuclei templates..."
-      nuclei -update-templates >/dev/null 2>&1 || warn "nuclei template update skipped"
+  # Extra / latest ProjectDiscovery + tomnomnom tools via 'go install'.
+  # Off by default: compiling these is slow. Enable with INSTALL_RECON_GO=true.
+  if [ "$INSTALL_RECON_GO" = true ]; then
+    if have go; then
+      log "Installing extra recon tools (go install) — may take a while..."
+      go_tools=(
+        "github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
+        "github.com/projectdiscovery/httpx/cmd/httpx@latest"
+        "github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
+        "github.com/projectdiscovery/dnsx/cmd/dnsx@latest"
+        "github.com/projectdiscovery/naabu/v2/cmd/naabu@latest"
+        "github.com/projectdiscovery/katana/cmd/katana@latest"
+        "github.com/lc/gau/v2/cmd/gau@latest"
+        "github.com/tomnomnom/waybackurls@latest"
+      )
+      for t in "${go_tools[@]}"; do
+        name="${t##*/}"; name="${name%@latest}"
+        log "go install: $name"
+        if GOFLAGS="-buildvcs=false" go install "$t" 2>/dev/null; then
+          ok "$name installed"
+        else
+          warn "$name failed (skipped)"
+        fi
+      done
+    else
+      warn "go not found; go-based recon tools skipped (INSTALL_DEV=true brings go)."
     fi
   else
-    warn "go not found; ProjectDiscovery tools skipped (INSTALL_DEV=true brings go)."
+    log "Skipping go-based recon tools (slow compile). Enable with: INSTALL_RECON_GO=true"
+  fi
+
+  # Update nuclei templates whether nuclei came from apt or go
+  if have nuclei; then
+    log "Updating nuclei templates..."
+    nuclei -update-templates >/dev/null 2>&1 || warn "nuclei template update skipped"
   fi
   ok "Web & recon tools done."
 fi
@@ -208,6 +240,7 @@ fi
 # 4) Turkish keyboard layout
 # ------------------------------------------------------------------
 if [ "$SET_TR_KEYBOARD" = true ]; then
+  step "Turkish keyboard"
   log "Setting Turkish keyboard layout..."
   # live (if an X session is active)
   setxkbmap tr 2>/dev/null || true
@@ -238,6 +271,7 @@ fi
 # 5) omp (oh-my-pi) — terminal AI coding agent
 # ------------------------------------------------------------------
 if [ "$INSTALL_OMP" = true ]; then
+  step "omp (oh-my-pi)"
   if have omp; then
     ok "omp already installed: $(command -v omp)"
   else
@@ -250,6 +284,7 @@ fi
 # 6) Google Chrome
 # ------------------------------------------------------------------
 if [ "$INSTALL_CHROME" = true ]; then
+  step "Google Chrome"
   if have google-chrome || have google-chrome-stable; then
     ok "Google Chrome already installed."
   elif [ "$(dpkg --print-architecture 2>/dev/null)" != "amd64" ]; then
@@ -274,6 +309,7 @@ fi
 # 7) VirtualBox guest additions (host <-> VM clipboard / copy-paste)
 # ------------------------------------------------------------------
 if [ "$VBOX_GUEST_ADDITIONS" = true ]; then
+  step "VirtualBox guest additions"
   virt="$(systemd-detect-virt 2>/dev/null || true)"
   if { [ -z "$virt" ] || [ "$virt" = "none" ]; } \
      && grep -qi virtualbox /sys/class/dmi/id/product_name 2>/dev/null; then
