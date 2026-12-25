@@ -73,6 +73,7 @@ apt_update() {
 
 # Install only packages that EXIST in the repo, skip the rest (Kali/Debian compat)
 apt_install() {
+  apt_update                 # refresh the package index FIRST, so availability checks are accurate
   local pkgs=("$@") avail=() p
   for p in "${pkgs[@]}"; do
     if apt-cache show "$p" >/dev/null 2>&1; then
@@ -82,7 +83,6 @@ apt_install() {
     fi
   done
   if [ "${#avail[@]}" -gt 0 ]; then
-    apt_update
     sudo apt-get install -y "${avail[@]}"
   fi
 }
